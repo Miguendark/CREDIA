@@ -16,6 +16,7 @@ import { InstallmentsTable } from "@/components/loans/installments-table"
 import { PaymentsTable } from "@/components/payments/payments-table"
 import { CancelLoanDialog } from "@/components/loans/cancel-loan-dialog"
 import { RescheduleLoanDialog } from "@/components/loans/reschedule-loan-dialog"
+import { SendWhatsappButton } from "@/components/whatsapp/send-whatsapp-button"
 import { formatCurrency, formatDate, formatPercent } from "@/lib/utils/format"
 import { INTEREST_TYPE_LABELS } from "@/lib/finance/loan-calculator"
 import { formatLoanSchedule } from "@/lib/finance/fixed-days"
@@ -70,6 +71,9 @@ export default async function PrestamoDetailPage({ params }: { params: Promise<{
           <>
             {canReschedule && <RescheduleLoanDialog loan={loan} installments={installments} />}
             {canCancel && <CancelLoanDialog loanId={loan.id} loanNumber={loan.loan_number} />}
+            {loan.status !== "cancelado" && (
+              <SendWhatsappButton target={{ type: "loan", id: loan.id }} label="Enviar resumen por WhatsApp" />
+            )}
             <Button asChild>
               <Link href={`/pagos/nuevo?loanId=${loan.id}`}>
                 <Receipt className="size-4" />

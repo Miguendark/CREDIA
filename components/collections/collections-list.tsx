@@ -1,10 +1,10 @@
 import Link from "next/link"
-import { Phone, MessageCircle, Receipt, Eye } from "lucide-react"
+import { Phone, Receipt, Eye } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { SendWhatsappButton } from "@/components/whatsapp/send-whatsapp-button"
 import { formatCurrency, formatDate } from "@/lib/utils/format"
-import { buildWhatsappLink } from "@/lib/utils/whatsapp"
 import type { CollectionInstallment } from "@/services/collections.service"
 
 export function CollectionsList({ items }: { items: CollectionInstallment[] }) {
@@ -50,19 +50,13 @@ export function CollectionsList({ items }: { items: CollectionInstallment[] }) {
                     </Button>
                   )}
                   {(installment.loan.client.whatsapp || installment.loan.client.phone) && (
-                    <Button size="icon-sm" variant="ghost" asChild>
-                      <a
-                        href={buildWhatsappLink(
-                          installment.loan.client.whatsapp || installment.loan.client.phone || "",
-                          `Hola ${installment.loan.client.full_name.split(" ")[0]}, te recordamos tu cuota #${installment.installment_number} del préstamo ${installment.loan.loan_number} por ${formatCurrency(installment.remaining_amount)}.`
-                        )}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="WhatsApp"
-                      >
-                        <MessageCircle className="size-4" />
-                      </a>
-                    </Button>
+                    <SendWhatsappButton
+                      target={{ type: "installment", id: installment.id }}
+                      contact={installment.loan.client}
+                      label="Recordar cuota por WhatsApp"
+                      iconOnly
+                      variant="ghost"
+                    />
                   )}
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`/pagos/nuevo?loanId=${installment.loan.id}&installmentId=${installment.id}`}>

@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { ReceiptCard } from "@/components/payments/receipt-card"
+import { SendWhatsappButton } from "@/components/whatsapp/send-whatsapp-button"
 import { downloadReceiptImage, receiptCardToBlob, shareReceiptImage } from "@/lib/utils/receipt-image"
 import {
   createReceiptAction,
@@ -342,6 +343,15 @@ export function ReceiptDialog({
                 Para imprimir en la impresora térmica abre CREDIA en Google Chrome o Microsoft Edge desde la PC.
               </p>
             )}
+
+            <SendWhatsappButton
+              target={{ type: "receipt", id: receipt.id }}
+              label="Enviar mensaje por WhatsApp"
+              variant="default"
+              wrapperClassName="w-full"
+              disabled={receipt.status === "anulado"}
+              disabledReason="Un recibo anulado no se puede compartir"
+            />
 
             <DialogFooter className="w-full flex-col gap-2 sm:flex-row">
               <Button

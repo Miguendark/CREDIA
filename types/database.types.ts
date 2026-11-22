@@ -34,6 +34,20 @@ export type ExpenseCategory =
   | "alquiler"
   | "otros"
 export type WriteoffKind = "incobrable" | "error"
+export type WhatsappSendKind =
+  | "comprobante"
+  | "cobro_manual"
+  | "prestamo_manual"
+  | "prestamo_nuevo"
+  | "recordatorio_previo"
+  | "recordatorio_hoy"
+  | "atraso_1"
+  | "atraso_3"
+  | "atraso_7"
+  | "cambio_fecha"
+  | "prestamo_pagado"
+export type WhatsappSendStatus = "generado" | "pendiente" | "enviado" | "entregado" | "leido" | "fallido"
+export type WhatsappChannel = "manual" | "api"
 
 export interface Database {
   public: {
@@ -371,6 +385,34 @@ export interface Database {
         Update: Record<string, never>
         Relationships: []
       }
+      whatsapp_sends: {
+        Row: {
+          id: string
+          kind: WhatsappSendKind
+          channel: WhatsappChannel
+          status: WhatsappSendStatus
+          client_id: string
+          loan_id: string | null
+          installment_id: string | null
+          receipt_id: string | null
+          phone: string
+          body: string
+          created_by: string | null
+          created_at: string
+          template_name: string | null
+          meta_message_id: string | null
+          attempts: number
+          last_error: string | null
+          scheduled_for: string | null
+          sent_at: string | null
+          delivered_at: string | null
+          read_at: string | null
+          failed_at: string | null
+        }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: []
+      }
     }
     Views: {
       client_summary: {
@@ -621,6 +663,41 @@ export interface Database {
           interest_lost: number
           created_by_name: string
         }[]
+      }
+      create_receipt_share_link: {
+        Args: { p_receipt_id: string; p_token: string }
+        Returns: string
+      }
+      get_shared_receipt: {
+        Args: { p_token: string }
+        Returns: {
+          receipt_number: string
+          client_name: string
+          loan_number: string
+          amount_paid: number
+          installments_label: string
+          total_installments: number
+          installments_paid_count: number
+          outstanding_balance: number
+          next_payment_date: string | null
+          collector_name: string
+          payment_date: string
+          issued_at: string
+          is_voided: boolean
+          link_expires_at: string
+        }[]
+      }
+      log_whatsapp_send: {
+        Args: {
+          p_kind: WhatsappSendKind
+          p_phone: string
+          p_body: string
+          p_client_id: string
+          p_loan_id?: string | null
+          p_installment_id?: string | null
+          p_receipt_id?: string | null
+        }
+        Returns: string
       }
     }
   }
