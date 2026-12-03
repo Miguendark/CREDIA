@@ -5,7 +5,7 @@
  * se combinan, se comparan con el período anterior y se clasifican. Ningún
  * componente visual calcula: solo muestra lo que devuelve este módulo.
  */
-import type { LoanFrequency } from "@/types/database.types"
+import type { LoanFrequency, LoanCancelReason } from "@/types/database.types"
 import { addDaysIso } from "../utils/date"
 import { formatShortDate, monthsInDays } from "./periods"
 import { round2 } from "./round"
@@ -249,6 +249,9 @@ export interface CancelledLoanRow {
   payments: number
   capital_lost: number
   notes: string | null
+  /** Migración 0016. */
+  cancel_reason?: LoanCancelReason | null
+  refund_amount?: number | null
 }
 
 // ---------------------------------------------------------------------------

@@ -80,3 +80,29 @@ export const rescheduleLoanSchema = z
   })
 
 export type RescheduleLoanInput = z.infer<typeof rescheduleLoanSchema>
+
+/** Migración 0016: cancelar con motivo. */
+export const cancelLoanSchema = z
+  .object({
+    loan_id: z.string().uuid("Préstamo inválido"),
+    reason: z.enum(["reembolso", "incobrable"], { message: "Elige el motivo: Reembolso o Incobrable" }),
+    note: z.string().trim().min(3, "Escribe una nota explicando la cancelación").max(255, "Máximo 255 caracteres"),
+    /** Solo reembolso: cuánto volvió a caja. */
+    refund_amount: z.number().min(0, "El monto no puede ser negativo").nullable(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.reason === "reembolso") {
+      if (v.refund_amount === null || Number.isNaN(v.refund_amount)) {
+        ctx.addIssue({ code: "custom", path: ["refund_amount"], message: "Indica cuánto volvió a caja" })
+      } else if (Math.round(v.refund_amount * 100) !== v.refund_amount * 100) {
+        ctx.addIssue({ code: "custom", path: ["refund_amount"], message: "Máximo 2 decimales" })
+      }
+    }
+  })
+export type CancelLoanInput = z.infer<typeof cancelLoanSchema>
+
+export const uncancelLoanSchema = z.object({
+  loan_id: z.string().uuid("Préstamo inválido"),
+  note: z.string().trim().min(3, "Escribe el motivo (mínimo 3 caracteres)").max(255, "Máximo 255 caracteres"),
+})
+export type UncancelLoanInput = z.infer<typeof uncancelLoanSchema>

@@ -32,7 +32,13 @@ import {
   type WriteoffRow,
 } from "@/lib/finance/losses"
 import type { ExpenseCategory, WriteoffKind } from "@/types/database.types"
-import type { ClassifyLoanInput, ExpenseInput, VoidInput } from "@/lib/validations/finance"
+import type {
+  AttachReceiptInput,
+  ClassifyLoanInput,
+  ConvertWithdrawalInput,
+  ExpenseInput,
+  VoidInput,
+} from "@/lib/validations/finance"
 
 /**
  * Panel de Finanzas. Las sumas las hacen las funciones finance_* en la base
@@ -174,6 +180,7 @@ const toCancelled = (rows: CancelledLoanRow[]): CancelledLoanRow[] =>
     interest_collected: n(c.interest_collected),
     payments: n(c.payments),
     capital_lost: n(c.capital_lost),
+    refund_amount: c.refund_amount == null ? null : n(c.refund_amount),
   }))
 
 export async function getFinanceDashboard(
@@ -421,4 +428,46 @@ export async function classifyLoan(supabase: TypedSupabaseClient, input: Classif
 
 export async function voidWriteoff(supabase: TypedSupabaseClient, input: VoidInput) {
   return call(supabase.rpc("void_writeoff", { p_writeoff_id: input.id, p_reason: input.reason }))
+}
+
+// ---------------------------------------------------------------------------
+// Migración 0016: recibos de gastos y retiros convertidos en gasto.
+// ---------------------------------------------------------------------------
+
+export const EXPENSE_RECEIPTS_BUCKET = "expense-receipts"
+
+export async function convertWithdrawalToExpense(supabase: TypedSupabaseClient, input: ConvertWithdrawalInput) {
+  return call(
+    supabase.rpc("convert_withdrawal_to_expense", {
+      p_transaction_id: input.transaction_id,
+      p_category: input.category,
+      p_description: input.description || null,
+    })
+  )
+}
+
+export async function setExpenseReceipt(supabase: TypedSupabaseClient, input: AttachReceiptInput) {
+  return call(supabase.rpc("set_expense_receipt", { p_expense_id: input.id, p_path: input.path }))
+}
+
+/** Enlace temporal (5 min) para ver el recibo. El bucket es privado: lo autoriza RLS (admin/supervisor). */
+export async function getExpenseReceiptUrl(supabase: TypedSupabaseClient, path: string): Promise<string> {
+  const { data, error } = await supabase.storage.from(EXPENSE_RECEIPTS_BUCKET).createSignedUrl(path, 300)
+  if (error || !data) throw new Error(error?.message ?? "No se pudo abrir el recibo")
+  return data.signedUrl
+}
+
+/** Ids de retiros que ya tienen un gasto vigente (para no ofrecer convertirlos otra vez). */
+export async function listConvertedWithdrawalIds(
+  supabase: TypedSupabaseClient,
+  transactionIds: string[]
+): Promise<Set<string>> {
+  if (transactionIds.length === 0) return new Set()
+  const { data, error } = await supabase
+    .from("expenses")
+    .select("source_transaction_id")
+    .in("source_transaction_id", transactionIds)
+    .is("voided_at", null)
+  if (error) throw new Error(error.message)
+  return new Set((data ?? []).map((r) => r.source_transaction_id).filter((v): v is string => !!v))
 }

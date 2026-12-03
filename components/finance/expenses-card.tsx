@@ -10,6 +10,7 @@ import { TableCard, TD, TH } from "./finance-tables"
 import { formatCount, formatCurrency, formatPct } from "./format"
 import { InfoHint } from "./info-hint"
 import { ReasonDialog } from "./reason-dialog"
+import { ExpenseReceiptButton } from "./expense-receipt"
 
 /**
  * Gastos del período: total contra el período anterior, reparto por
@@ -32,7 +33,8 @@ export function ExpensesCard({
       help={
         <>
           Gastos de operación registrados en el período, por fecha del gasto. Se restan de la ganancia neta y de «Caja
-          después de gastos». No cambian el disponible de Capital. Un gasto anulado no cuenta.
+          después de gastos». No cambian el disponible de Capital. Un gasto anulado no cuenta. Un retiro convertido en
+          gasto ya salió de Capital con el retiro: resta de la ganancia neta, pero no se vuelve a restar de la caja.
         </>
       }
       action={<ExpenseDialog />}
@@ -76,7 +78,7 @@ export function ExpensesCard({
             <th className={TH}>Fecha</th>
             <th className={TH}>Gasto</th>
             <th className={cn(TH, "text-right")}>Monto</th>
-            {isAdmin && <th className={cn(TH, "w-px")} aria-label="Acciones" />}
+            <th className={cn(TH, "w-px")} aria-label="Acciones" />
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -97,13 +99,18 @@ export function ExpensesCard({
                       ? `Anulado por ${e.voided_by_name ?? "—"}: ${e.void_reason}`
                       : [e.description, e.created_by_name].filter(Boolean).join(" · ")}
                   </span>
+                  {e.source_transaction_id && (
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      Convertido de un retiro: ya salió de Capital
+                    </span>
+                  )}
                 </td>
                 <td className={cn(TD, "text-right font-medium", voided && "line-through")}>
                   {formatCurrency(e.amount)}
                 </td>
-                {isAdmin && (
-                  <td className={cn(TD, "pl-3 text-right")}>
-                    {!voided && (
+                <td className={cn(TD, "pl-3 text-right whitespace-nowrap")}>
+                  <ExpenseReceiptButton expenseId={e.id} receiptPath={e.receipt_path} canAttach={!voided} />
+                  {isAdmin && !voided && (
                       <ReasonDialog
                         kind="expense"
                         id={e.id}
@@ -111,9 +118,8 @@ export function ExpensesCard({
                           e.expense_date
                         )}. Deja de contar en la ganancia neta y en la caja después de gastos.`}
                       />
-                    )}
-                  </td>
-                )}
+                  )}
+                </td>
               </tr>
             )
           })}

@@ -5,6 +5,7 @@ import type { CsvColumn } from "@/lib/reports/csv"
 import type { ClientListItem, LoanWithClient, PaymentWithRelations, CapitalTransaction } from "@/types/domain"
 import type { InterestReportRow } from "@/services/reports.service"
 import type { DelinquentClient } from "@/services/collections.service"
+import { loanBalance } from "@/lib/finance/loan-balance"
 
 /**
  * Cada export de abajo define sus propias columnas (con funciones accessor)
@@ -20,7 +21,8 @@ const loanColumns: CsvColumn<LoanWithClient>[] = [
   { header: "Capital", accessor: (r) => r.principal_amount },
   { header: "Interés", accessor: (r) => r.total_interest },
   { header: "Total", accessor: (r) => r.total_amount },
-  { header: "Saldo", accessor: (r) => r.outstanding_principal + r.outstanding_interest },
+  { header: "Saldo", accessor: (r) => loanBalance(r) },
+  { header: "Motivo cancelación", accessor: (r) => r.cancel_reason ?? "" },
   { header: "Estado", accessor: (r) => r.status },
   { header: "Inicio", accessor: (r) => r.start_date },
 ]

@@ -502,7 +502,8 @@ console.log("\nD. Servicio completo del panel (como lo usa la página)")
   const wos = must(await service.from("loan_writeoffs").select("loan_id, kind, capital_lost, writeoff_date").is("voided_at", null), "writeoffs")
   const classified = new Set(wos.map((w) => w.loan_id))
   const principalPaid = (id: string) => sum(payments.filter((x) => x.loan_id === id), (x) => num(x.principal_applied))
-  const pendingLoans = loans.filter((l) => l.status === "cancelado" && !classified.has(l.id))
+  // Migración 0016: un cancelado por Reembolso no queda "por clasificar" (no es pérdida).
+  const pendingLoans = loans.filter((l) => l.status === "cancelado" && !classified.has(l.id) && l.cancel_reason !== "reembolso")
   const pendingAmount = sum(pendingLoans, (l) => Math.max(num(l.principal_amount) - principalPaid(l.id), 0))
   const lossAmount = sum(wos.filter((w) => w.kind === "incobrable" && w.writeoff_date <= today), (w) => num(w.capital_lost))
   check(`por clasificar: ${pendingLoans.length} cancelados, ${pendingAmount} → ${d.losses.pendingLoans} / ${d.losses.pending}`,

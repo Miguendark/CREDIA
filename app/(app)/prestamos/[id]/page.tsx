@@ -16,12 +16,14 @@ import { InstallmentsTable } from "@/components/loans/installments-table"
 import { PaymentsTable } from "@/components/payments/payments-table"
 import { CancelLoanDialog } from "@/components/loans/cancel-loan-dialog"
 import { RescheduleLoanDialog } from "@/components/loans/reschedule-loan-dialog"
+import { UncancelLoanDialog } from "@/components/loans/uncancel-loan-dialog"
 import { SendWhatsappButton } from "@/components/whatsapp/send-whatsapp-button"
 import { formatCurrency, formatDate, formatPercent } from "@/lib/utils/format"
 import { INTEREST_TYPE_LABELS } from "@/lib/finance/loan-calculator"
 import { formatLoanSchedule } from "@/lib/finance/fixed-days"
 import { isReschedulable } from "@/lib/finance/reschedule"
 import { isLoanOverdue } from "@/types/domain"
+import { CANCEL_REASON_LABELS, loanBalance } from "@/lib/finance/loan-balance"
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
@@ -43,8 +45,10 @@ export default async function PrestamoDetailPage({ params }: { params: Promise<{
     getCurrentStaffUser(supabase),
   ])
 
-  const canCancel = loan.status === "activo"
   const isAdminOrSupervisor = staffUser?.role === "admin" || staffUser?.role === "supervisor"
+  // cancel_loan: admin o supervisor; uncancel_loan: solo admin (la base lo vuelve a verificar).
+  const canCancel = isAdminOrSupervisor && loan.status === "activo"
+  const canUncancel = staffUser?.role === "admin" && loan.status === "cancelado"
   const canVoidReceipts = isAdminOrSupervisor
   // La RPC vuelve a verificar rol y cuotas; esto solo decide si mostrar el botón.
   const canReschedule =
@@ -70,7 +74,21 @@ export default async function PrestamoDetailPage({ params }: { params: Promise<{
         action={
           <>
             {canReschedule && <RescheduleLoanDialog loan={loan} installments={installments} />}
-            {canCancel && <CancelLoanDialog loanId={loan.id} loanNumber={loan.loan_number} />}
+            {canCancel && (
+              <CancelLoanDialog
+                loanId={loan.id}
+                loanNumber={loan.loan_number}
+                unrecovered={Number(loan.outstanding_principal)}
+              />
+            )}
+            {canUncancel && (
+              <UncancelLoanDialog
+                loanId={loan.id}
+                loanNumber={loan.loan_number}
+                reason={loan.cancel_reason}
+                refundAmount={loan.refund_amount}
+              />
+            )}
             {loan.status !== "cancelado" && (
               <SendWhatsappButton target={{ type: "loan", id: loan.id }} label="Enviar resumen por WhatsApp" />
             )}
@@ -96,12 +114,28 @@ export default async function PrestamoDetailPage({ params }: { params: Promise<{
         <MetricCard label="Total a pagar" value={formatCurrency(loan.total_amount)} icon={Wallet} />
         <MetricCard label="Pagado" value={formatCurrency(loan.total_paid)} icon={PiggyBank} tone="good" />
         <MetricCard
-          label="Saldo pendiente"
-          value={formatCurrency(loan.outstanding_principal + loan.outstanding_interest)}
+          label={loan.status === "cancelado" && loan.cancel_reason !== "reembolso" ? "Capital no recuperado" : "Saldo pendiente"}
+          value={formatCurrency(loanBalance(loan))}
           icon={Receipt}
           tone="warning"
         />
       </div>
+
+      {loan.status === "cancelado" && (
+        <Card className="border-status-critical/30">
+          <CardContent className="space-y-1 text-sm">
+            <p>
+              <span className="font-medium">Cancelado</span>
+              {loan.cancel_reason ? ` por ${CANCEL_REASON_LABELS[loan.cancel_reason]}` : " (motivo sin clasificar)"}
+              {loan.cancelled_at ? ` el ${formatDate(loan.cancelled_at.slice(0, 10))}` : ""}
+            </p>
+            {loan.cancel_reason === "reembolso" && loan.refund_amount !== null && (
+              <p className="text-muted-foreground">Volvieron a caja {formatCurrency(loan.refund_amount)}.</p>
+            )}
+            {loan.cancel_note && <p className="text-muted-foreground">Nota: {loan.cancel_note}</p>}
+          </CardContent>
+        </Card>
+      )}
 
       {loan.notes && (
         <Card>

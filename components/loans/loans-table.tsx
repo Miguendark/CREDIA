@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { LoanStatusBadge } from "@/components/shared/badges"
 import { formatCurrency, formatDate } from "@/lib/utils/format"
 import { isLoanOverdue } from "@/types/domain"
+import { loanBalance, loanNextPayment } from "@/lib/finance/loan-balance"
 import type { LoanWithClient } from "@/types/domain"
 
 export function LoansTable({ items, showClient = true }: { items: LoanWithClient[]; showClient?: boolean }) {
@@ -44,10 +45,10 @@ export function LoansTable({ items, showClient = true }: { items: LoanWithClient
                 <TableCell className="text-right tabular-nums">{formatCurrency(loan.total_amount)}</TableCell>
                 <TableCell className="text-right tabular-nums">{formatCurrency(loan.installment_amount)}</TableCell>
                 <TableCell className="text-muted-foreground">
-                  {loan.next_payment_date ? formatDate(loan.next_payment_date) : "—"}
+                  {loanNextPayment(loan) ? formatDate(loanNextPayment(loan)!) : "—"}
                 </TableCell>
                 <TableCell className="text-right font-medium tabular-nums">
-                  {formatCurrency(loan.outstanding_principal + loan.outstanding_interest)}
+                  {formatCurrency(loanBalance(loan))}
                 </TableCell>
                 <TableCell>
                   <LoanStatusBadge status={loan.status} overdue={isLoanOverdue(loan)} />
@@ -73,12 +74,12 @@ export function LoansTable({ items, showClient = true }: { items: LoanWithClient
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Saldo</span>
                   <span className="font-medium tabular-nums">
-                    {formatCurrency(loan.outstanding_principal + loan.outstanding_interest)}
+                    {formatCurrency(loanBalance(loan))}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Próximo pago</span>
-                  <span>{loan.next_payment_date ? formatDate(loan.next_payment_date) : "—"}</span>
+                  <span>{loanNextPayment(loan) ? formatDate(loanNextPayment(loan)!) : "—"}</span>
                 </div>
               </CardContent>
             </Card>

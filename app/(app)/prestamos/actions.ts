@@ -2,7 +2,16 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient as createSupabaseClient } from "@/lib/supabase/server"
-import { loanSchema, rescheduleLoanSchema, type LoanInput, type RescheduleLoanInput } from "@/lib/validations/loan"
+import {
+  cancelLoanSchema,
+  loanSchema,
+  rescheduleLoanSchema,
+  uncancelLoanSchema,
+  type CancelLoanInput,
+  type LoanInput,
+  type RescheduleLoanInput,
+  type UncancelLoanInput,
+} from "@/lib/validations/loan"
 import * as loansService from "@/services/loans.service"
 
 export type LoanActionResult = { success: true; loanId: string } | { success: false; message: string }
@@ -69,14 +78,42 @@ export async function rescheduleLoanAction(
   }
 }
 
-export async function cancelLoanAction(id: string, reason: string): Promise<{ success: boolean; message?: string }> {
+function revalidateLoan(id: string) {
+  revalidatePath("/prestamos")
+  revalidatePath(`/prestamos/${id}`)
+  revalidatePath("/clientes", "layout")
+  revalidatePath("/capital")
+  revalidatePath("/finanzas")
+  revalidatePath("/cobros")
+  revalidatePath("/dashboard")
+}
+
+export async function cancelLoanAction(
+  input: CancelLoanInput
+): Promise<{ success: true } | { success: false; message: string }> {
+  const parsed = cancelLoanSchema.safeParse(input)
+  if (!parsed.success) return { success: false, message: parsed.error.issues[0]?.message ?? "Datos inválidos" }
   try {
     const supabase = await createSupabaseClient()
-    await loansService.cancelLoan(supabase, id, reason)
-    revalidatePath("/prestamos")
-    revalidatePath(`/prestamos/${id}`)
+    await loansService.cancelLoan(supabase, parsed.data)
+    revalidateLoan(parsed.data.loan_id)
     return { success: true }
   } catch (error) {
     return { success: false, message: error instanceof Error ? error.message : "No se pudo cancelar el préstamo" }
+  }
+}
+
+export async function uncancelLoanAction(
+  input: UncancelLoanInput
+): Promise<{ success: true } | { success: false; message: string }> {
+  const parsed = uncancelLoanSchema.safeParse(input)
+  if (!parsed.success) return { success: false, message: parsed.error.issues[0]?.message ?? "Datos inválidos" }
+  try {
+    const supabase = await createSupabaseClient()
+    await loansService.uncancelLoan(supabase, parsed.data)
+    revalidateLoan(parsed.data.loan_id)
+    return { success: true }
+  } catch (error) {
+    return { success: false, message: error instanceof Error ? error.message : "No se pudo deshacer la cancelación" }
   }
 }

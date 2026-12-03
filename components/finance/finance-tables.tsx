@@ -4,6 +4,7 @@ import { FREQUENCY_LABELS } from "@/lib/finance/frequency"
 import type { FrequencyBreakdown, LateClient } from "@/lib/finance/indicators"
 import type { LossSummary } from "@/lib/finance/losses"
 import { ClassifyLoanDialog } from "./classify-loan-dialog"
+import { UncancelLoanDialog } from "@/components/loans/uncancel-loan-dialog"
 import { ReasonDialog } from "./reason-dialog"
 import { formatShortDate } from "@/lib/finance/periods"
 import { cn } from "@/lib/utils"
@@ -289,6 +290,7 @@ export function FrequencyTable({ rows }: { rows: FrequencyBreakdown[] }) {
 const LOSS_BADGE = {
   por_clasificar: { label: "Por clasificar", className: "bg-status-warning/15 text-warning-foreground" },
   incobrable: { label: "Incobrable", className: "bg-status-critical/10 text-status-critical" },
+  reembolso: { label: "Reembolso", className: "bg-status-good/10 text-status-good" },
   error: { label: "Error", className: "bg-muted text-muted-foreground" },
 } as const
 
@@ -305,9 +307,9 @@ export function LossesTable({ summary, isAdmin, today }: { summary: LossSummary;
       help={
         <>
           <b>Incobrable</b>: el cliente no va a pagar; su capital no recuperado es pérdida en la fecha en que se marca y
-          se resta de la ganancia neta. <b>Error</b>: préstamo creado por error; no es pérdida. <b>Por clasificar</b>:
-          cancelados que todavía no se han clasificado (no se restan). Marcar un préstamo no lo cambia: Dashboard,
-          Capital y Cobros lo siguen mostrando igual.
+          se resta de la ganancia neta. <b>Reembolso</b>: el dinero volvió a caja con su movimiento en Capital; no es
+          pérdida. <b>Por clasificar</b>: cancelados antiguos sin motivo (no se restan). <b>Quitar</b> en un cancelado
+          deshace la cancelación (borra el reembolso o quita la pérdida).
         </>
       }
       empty="No hay préstamos cancelados ni incobrables."
@@ -333,12 +335,13 @@ export function LossesTable({ summary, isAdmin, today }: { summary: LossSummary;
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Errores (no es pérdida)</dt>
-              <dd className="text-lg font-semibold tabular-nums text-muted-foreground">
-                {formatCurrency(summary.errors)}
+              <dt className="text-xs text-muted-foreground">Reembolsos (no es pérdida)</dt>
+              <dd className="text-lg font-semibold tabular-nums text-status-good">
+                {formatCurrency(summary.refunds)}
               </dd>
               <dd className="text-xs text-muted-foreground">
-                {formatCount(summary.errorLoans)} {summary.errorLoans === 1 ? "préstamo" : "préstamos"}
+                {formatCount(summary.refundLoans)} {summary.refundLoans === 1 ? "préstamo" : "préstamos"}
+                {summary.errorLoans > 0 && <> · {formatCurrency(summary.errors)} marcados error</>}
               </dd>
             </div>
           </dl>
@@ -351,7 +354,7 @@ export function LossesTable({ summary, isAdmin, today }: { summary: LossSummary;
             <th className={TH}>Préstamo</th>
             <th className={TH}>Estado</th>
             <th className={TH}>Fecha</th>
-            <th className={cn(TH, "text-right")}>No recuperado</th>
+            <th className={cn(TH, "text-right")}>No recuperado / reembolso</th>
             {isAdmin && <th className={cn(TH, "w-px")} aria-label="Acciones" />}
           </tr>
         </thead>
@@ -401,14 +404,31 @@ export function LossesTable({ summary, isAdmin, today }: { summary: LossSummary;
                     TD,
                     "text-right font-medium",
                     r.status === "incobrable" && "text-status-critical",
-                    r.status === "error" && "text-muted-foreground line-through"
+                    r.status === "error" && "text-muted-foreground line-through",
+                    r.status === "reembolso" && "text-status-good"
                   )}
                 >
-                  {formatCurrency(r.capitalLost)}
+                  {r.status === "reembolso" ? (
+                    <>
+                      +{formatCurrency(r.refundAmount ?? 0)}
+                      <span className="block text-xs font-normal text-muted-foreground">volvió a caja</span>
+                    </>
+                  ) : (
+                    formatCurrency(r.capitalLost)
+                  )}
                 </td>
                 {isAdmin && (
                   <td className={cn(TD, "pl-3 text-right")}>
-                    {r.writeoff ? (
+                    {r.loanStatus === "cancelado" && r.cancelReason ? (
+                      <UncancelLoanDialog
+                        loanId={r.loanId}
+                        loanNumber={r.loanNumber}
+                        reason={r.cancelReason}
+                        refundAmount={r.refundAmount}
+                        size="sm"
+                        label="Quitar"
+                      />
+                    ) : r.writeoff ? (
                       <ReasonDialog
                         kind="writeoff"
                         id={r.writeoff.id}
