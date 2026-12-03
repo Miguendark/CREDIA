@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { notFound } from "next/navigation"
 import { MessageCircle, WifiOff } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { listConversations, getConversationMessages } from "@/services/whatsapp.service"
@@ -9,6 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { cn } from "@/lib/utils"
 import { ReplyForm } from "@/components/whatsapp/reply-form"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import { formatDate } from "@/lib/utils/format"
 
 export const metadata: Metadata = { title: "WhatsApp / Chatbot" }
@@ -25,6 +27,8 @@ export default async function WhatsappPage({
 }: {
   searchParams: Promise<{ c?: string }>
 }) {
+  if (!WHATSAPP_ENABLED) notFound()
+
   const { c: conversationId } = await searchParams
   const supabase = await createClient()
 

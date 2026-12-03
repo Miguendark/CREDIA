@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { prepareWhatsappSendAction } from "@/app/(app)/whatsapp/send-actions"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import { pickClientWhatsapp } from "@/lib/whatsapp/phone"
 import type { WhatsappTarget } from "@/services/whatsapp-sends.service"
 
@@ -46,6 +47,8 @@ export function SendWhatsappButton({
   const invalidPhone = contact !== undefined && pickClientWhatsapp(contact) === null
   const reason = disabled ? disabledReason : invalidPhone ? "Sin número de WhatsApp válido (809, 829 u 849)" : undefined
   const title = reason ?? label
+
+  if (!WHATSAPP_ENABLED) return null
 
   async function handleClick() {
     setBusy(true)

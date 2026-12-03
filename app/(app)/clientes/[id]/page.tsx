@@ -19,6 +19,7 @@ import { LoansTable } from "@/components/loans/loans-table"
 import { PaymentsTable } from "@/components/payments/payments-table"
 import { formatDate } from "@/lib/utils/format"
 import { buildWhatsappLink } from "@/lib/utils/whatsapp"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import { generalClientMessage } from "@/lib/whatsapp/messages"
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -72,7 +73,9 @@ export default async function ClienteProfilePage({ params }: { params: Promise<{
                 <a
                   href={buildWhatsappLink(
                     client.whatsapp || client.phone || "",
-                    generalClientMessage(client.full_name)
+                    WHATSAPP_ENABLED
+                      ? generalClientMessage(client.full_name)
+                      : `Hola ${client.full_name.split(" ")[0]}, te escribimos de NEXA.`
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

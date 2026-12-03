@@ -4,6 +4,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { SendWhatsappButton } from "@/components/whatsapp/send-whatsapp-button"
+import { SimpleWhatsappLink } from "@/components/whatsapp/simple-whatsapp-link"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import { formatCurrency, formatDate } from "@/lib/utils/format"
 import type { CollectionInstallment } from "@/services/collections.service"
 
@@ -49,15 +51,21 @@ export function CollectionsList({ items }: { items: CollectionInstallment[] }) {
                       </a>
                     </Button>
                   )}
-                  {(installment.loan.client.whatsapp || installment.loan.client.phone) && (
-                    <SendWhatsappButton
-                      target={{ type: "installment", id: installment.id }}
-                      contact={installment.loan.client}
-                      label="Recordar cuota por WhatsApp"
-                      iconOnly
-                      variant="ghost"
-                    />
-                  )}
+                  {(installment.loan.client.whatsapp || installment.loan.client.phone) &&
+                    (WHATSAPP_ENABLED ? (
+                      <SendWhatsappButton
+                        target={{ type: "installment", id: installment.id }}
+                        contact={installment.loan.client}
+                        label="Recordar cuota por WhatsApp"
+                        iconOnly
+                        variant="ghost"
+                      />
+                    ) : (
+                      <SimpleWhatsappLink
+                        phone={installment.loan.client.whatsapp || installment.loan.client.phone || ""}
+                        message={`Hola ${installment.loan.client.full_name.split(" ")[0]}, te recordamos tu cuota #${installment.installment_number} del préstamo ${installment.loan.loan_number} por ${formatCurrency(installment.remaining_amount)}.`}
+                      />
+                    ))}
                   <Button size="sm" variant="outline" asChild>
                     <Link href={`/pagos/nuevo?loanId=${installment.loan.id}&installmentId=${installment.id}`}>
                       <Receipt className="size-4" />

@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
+import { notFound } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import { formatCurrency, formatDate } from "@/lib/utils/format"
 
 /**
@@ -31,6 +33,8 @@ function formatDateTimeRD(value: string): string {
 }
 
 export default async function SharedReceiptPage({ params }: { params: Promise<{ token: string }> }) {
+  if (!WHATSAPP_ENABLED) notFound()
+
   const { token } = await params
   const supabase = await createClient()
   const { data } = await supabase.rpc("get_shared_receipt", { p_token: token })

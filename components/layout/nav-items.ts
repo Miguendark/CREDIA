@@ -11,6 +11,7 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import type { UserRole } from "@/types/database.types"
 
 export interface NavItem {
@@ -30,6 +31,6 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Capital", href: "/capital", icon: Wallet, roles: ["admin", "supervisor"] },
   { label: "Finanzas", href: "/finanzas", icon: ChartLine, roles: ["admin", "supervisor"] },
   { label: "Reportes", href: "/reportes", icon: FileBarChart },
-  { label: "WhatsApp", href: "/whatsapp", icon: MessageCircle },
+  ...(WHATSAPP_ENABLED ? [{ label: "WhatsApp", href: "/whatsapp", icon: MessageCircle }] : []),
   { label: "Configuración", href: "/configuracion", icon: Settings },
 ]

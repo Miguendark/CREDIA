@@ -3,6 +3,7 @@
 import { headers } from "next/headers"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import { prepareWhatsappSend, type WhatsappTarget } from "@/services/whatsapp-sends.service"
 
 const targetSchema = z.object({
@@ -28,6 +29,7 @@ async function siteUrl(): Promise<string> {
  * Permisos: los valida la base (RLS y las RPC de la migración 0015).
  */
 export async function prepareWhatsappSendAction(target: WhatsappTarget): Promise<WhatsappSendActionResult> {
+  if (!WHATSAPP_ENABLED) return { success: false, message: "WhatsApp no está disponible" }
   const parsed = targetSchema.safeParse(target)
   if (!parsed.success) return { success: false, message: "Solicitud inválida" }
   try {
