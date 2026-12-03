@@ -4,6 +4,7 @@ import { HandCoins, PiggyBank, TrendingUp, Wallet } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import { getCapitalSummary, listCapitalMovements } from "@/services/capital.service"
 import { getCurrentStaffUser } from "@/services/users.service"
+import { listConvertedWithdrawalIds } from "@/services/finance.service"
 import { PageHeader } from "@/components/shared/page-header"
 import { MetricCard } from "@/components/dashboard/metric-card"
 import { CapitalMovementDialog } from "@/components/capital/capital-movement-dialog"
@@ -34,6 +35,10 @@ export default async function CapitalPage({
     getCapitalSummary(supabase),
     listCapitalMovements(supabase, { page, pageSize: PAGE_SIZE }),
   ])
+  const convertedIds = await listConvertedWithdrawalIds(
+    supabase,
+    movements.items.filter((m) => m.type === "retiro").map((m) => m.id)
+  )
 
   return (
     <div className="space-y-6">
@@ -70,7 +75,7 @@ export default async function CapitalPage({
 
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Historial de movimientos</h2>
-        <CapitalMovementsTable items={movements.items} />
+        <CapitalMovementsTable items={movements.items} convertedIds={convertedIds} canConvert />
         <Pagination
           page={page}
           pageSize={PAGE_SIZE}

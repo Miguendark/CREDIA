@@ -1,12 +1,11 @@
 import type { TypedSupabaseClient } from "@/lib/supabase/types"
-import { logAudit } from "@/lib/supabase/audit"
 import { calculateLoan } from "@/lib/finance/loan-calculator"
 import { nextScheduledDate, normalizePaymentDays, validateFixedSchedule, type FixedSchedule } from "@/lib/finance/fixed-days"
 import { buildLoanReschedulePlan } from "@/lib/finance/reschedule"
 import { todayRD } from "@/lib/utils/date"
 import type { LoanStatus } from "@/types/database.types"
 import type { Installment, Loan, LoanWithClient } from "@/types/domain"
-import type { LoanInput, RescheduleLoanInput } from "@/lib/validations/loan"
+import type { CancelLoanInput, LoanInput, RescheduleLoanInput, UncancelLoanInput } from "@/lib/validations/loan"
 
 export type LoanFilterStatus = "todos" | "activo" | "pagado" | "vencido" | "cancelado"
 
@@ -198,19 +197,26 @@ export async function rescheduleLoan(supabase: TypedSupabaseClient, input: Resch
   if (error) throw new Error(error.message)
 }
 
-export async function cancelLoan(supabase: TypedSupabaseClient, id: string, reason: string): Promise<void> {
-  const { data, error } = await supabase
-    .from("loans")
-    .update({ status: "cancelado", notes: reason })
-    .eq("id", id)
-    .select("loan_number")
-    .single()
-  if (error) throw error
-
-  await logAudit(supabase, {
-    action: "cancelar_prestamo",
-    entity: "loans",
-    entity_id: id,
-    description: `Préstamo ${data.loan_number} cancelado: ${reason}`,
+/**
+ * Cancela un préstamo con motivo (migración 0016). La RPC cancel_loan valida
+ * el rol (admin/supervisor), el estado y el monto bajo lock, crea el
+ * movimiento de reembolso o la clasificación incobrable, y deja el
+ * historial con antes/después.
+ */
+export async function cancelLoan(supabase: TypedSupabaseClient, input: CancelLoanInput): Promise<Loan> {
+  const { data, error } = await supabase.rpc("cancel_loan", {
+    p_loan_id: input.loan_id,
+    p_reason: input.reason,
+    p_note: input.note,
+    p_refund_amount: input.reason === "reembolso" ? input.refund_amount : null,
   })
+  if (error) throw new Error(error.message)
+  return data as Loan
+}
+
+/** Deshace una cancelación (solo admin): borra el reembolso o quita la pérdida. */
+export async function uncancelLoan(supabase: TypedSupabaseClient, input: UncancelLoanInput): Promise<Loan> {
+  const { data, error } = await supabase.rpc("uncancel_loan", { p_loan_id: input.loan_id, p_note: input.note })
+  if (error) throw new Error(error.message)
+  return data as Loan
 }

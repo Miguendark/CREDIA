@@ -9,6 +9,7 @@ import { UserRoleSelect } from "@/components/settings/user-role-select"
 import { INTEREST_TYPE_LABELS } from "@/lib/finance/loan-calculator"
 import { FREQUENCY_LABELS } from "@/lib/finance/frequency"
 import { formatDate } from "@/lib/utils/format"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 
 export const metadata: Metadata = { title: "Configuración" }
 export const revalidate = 0
@@ -103,9 +104,11 @@ export default async function ConfiguracionPage() {
         <PlaceholderNote />
       </SettingsSection>
 
-      <SettingsSection title="WhatsApp" description="Conexión con la API oficial de WhatsApp Business.">
-        <PlaceholderNote text="La bandeja de conversaciones ya está disponible en /whatsapp. La conexión real con la API de WhatsApp Business y el chatbot automático se configurarán aquí en una fase posterior." />
-      </SettingsSection>
+      {WHATSAPP_ENABLED && (
+        <SettingsSection title="WhatsApp" description="Conexión con la API oficial de WhatsApp Business.">
+          <PlaceholderNote text="La bandeja de conversaciones ya está disponible en /whatsapp. La conexión real con la API de WhatsApp Business y el chatbot automático se configurarán aquí en una fase posterior." />
+        </SettingsSection>
+      )}
     </div>
   )
 }

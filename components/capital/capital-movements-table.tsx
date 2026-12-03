@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge"
 import { formatCurrency, formatDate } from "@/lib/utils/format"
 import { cn } from "@/lib/utils"
 import type { CapitalTransaction } from "@/types/domain"
+import { ConvertWithdrawalDialog } from "./convert-withdrawal-dialog"
 
 const TYPE_LABELS: Record<CapitalTransaction["type"], string> = {
   aporte: "Aporte",
@@ -15,7 +16,19 @@ const TYPE_LABELS: Record<CapitalTransaction["type"], string> = {
 
 const INFLOW_TYPES: CapitalTransaction["type"][] = ["aporte", "pago", "ajuste"]
 
-export function CapitalMovementsTable({ items }: { items: CapitalTransaction[] }) {
+/**
+ * `convertedIds`: retiros que ya son gasto (migración 0016). Si se pasa
+ * `canConvert`, los demás retiros muestran «Convertir en gasto».
+ */
+export function CapitalMovementsTable({
+  items,
+  convertedIds = new Set<string>(),
+  canConvert = false,
+}: {
+  items: CapitalTransaction[]
+  convertedIds?: Set<string>
+  canConvert?: boolean
+}) {
   if (items.length === 0) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Sin movimientos registrados.</p>
   }
@@ -29,6 +42,7 @@ export function CapitalMovementsTable({ items }: { items: CapitalTransaction[] }
             <TableHead>Tipo</TableHead>
             <TableHead>Descripción</TableHead>
             <TableHead className="text-right">Monto</TableHead>
+            {canConvert && <TableHead className="w-px" aria-label="Acciones" />}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -39,6 +53,11 @@ export function CapitalMovementsTable({ items }: { items: CapitalTransaction[] }
                 <TableCell className="text-muted-foreground">{formatDate(tx.transaction_date)}</TableCell>
                 <TableCell>
                   <Badge variant="outline">{TYPE_LABELS[tx.type]}</Badge>
+                  {convertedIds.has(tx.id) && (
+                    <Badge variant="secondary" className="ml-1">
+                      Gasto
+                    </Badge>
+                  )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{tx.description || "—"}</TableCell>
                 <TableCell
@@ -50,6 +69,18 @@ export function CapitalMovementsTable({ items }: { items: CapitalTransaction[] }
                   {isInflow ? "+" : "-"}
                   {formatCurrency(tx.amount)}
                 </TableCell>
+                {canConvert && (
+                  <TableCell className="text-right">
+                    {tx.type === "retiro" && !convertedIds.has(tx.id) && (
+                      <ConvertWithdrawalDialog
+                        transactionId={tx.id}
+                        amount={tx.amount}
+                        date={tx.transaction_date}
+                        description={tx.description}
+                      />
+                    )}
+                  </TableCell>
+                )}
               </TableRow>
             )
           })}

@@ -1,11 +1,13 @@
 import Link from "next/link"
-import { Eye, MessageCircle, Phone } from "lucide-react"
+import { Eye, Phone } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { formatCurrency } from "@/lib/utils/format"
-import { buildWhatsappLink } from "@/lib/utils/whatsapp"
+import { SendWhatsappButton } from "@/components/whatsapp/send-whatsapp-button"
+import { SimpleWhatsappLink } from "@/components/whatsapp/simple-whatsapp-link"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import type { DelinquentClient } from "@/services/collections.service"
 
 export function DelinquentClientsList({ items }: { items: DelinquentClient[] }) {
@@ -50,18 +52,18 @@ export function DelinquentClientsList({ items }: { items: DelinquentClient[] }) 
                       </a>
                     </Button>
                   )}
-                  {(client.whatsapp || client.phone) && (
-                    <Button size="icon-sm" variant="ghost" asChild>
-                      <a
-                        href={buildWhatsappLink(client.whatsapp || client.phone || "")}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="WhatsApp"
-                      >
-                        <MessageCircle className="size-4" />
-                      </a>
-                    </Button>
-                  )}
+                  {(client.whatsapp || client.phone) &&
+                    (WHATSAPP_ENABLED ? (
+                      <SendWhatsappButton
+                        target={{ type: "overdue_client", id: client.id }}
+                        contact={client}
+                        label="Recordar atraso por WhatsApp"
+                        iconOnly
+                        variant="ghost"
+                      />
+                    ) : (
+                      <SimpleWhatsappLink phone={client.whatsapp || client.phone || ""} />
+                    ))}
                 </div>
               </TableCell>
             </TableRow>

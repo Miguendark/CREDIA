@@ -7,9 +7,10 @@
  * - Gastos: cuentan los no anulados, por fecha del gasto. No mueven Capital;
  *   "Caja después de gastos" = caja − gastos hasta el cierre.
  * - Pérdida = capital no recuperado de los préstamos marcados INCOBRABLES,
- *   en la fecha en que se marcan (writeoff_date). Los marcados ERROR no
- *   son pérdida. Los cancelados sin clasificar se muestran "por clasificar"
- *   y todavía no restan.
+ *   en la fecha en que se marcan (writeoff_date). Los cancelados por
+ *   REEMBOLSO (migración 0016) no son pérdida: el dinero volvió a caja con
+ *   su movimiento de Capital. Los marcados ERROR (antes de la 0016) tampoco.
+ *   Los cancelados sin clasificar se muestran "por clasificar" y no restan.
  * - Ganancia neta = ganancia cobrada − gastos − pérdida por incobrables
  *   (todo dentro del período).
  */
@@ -46,6 +47,10 @@ export interface ExpenseRow {
   voided_at: string | null
   voided_by_name: string | null
   void_reason: string | null
+  /** Migración 0016: foto del recibo (bucket expense-receipts). */
+  receipt_path?: string | null
+  /** Migración 0016: viene de convertir un retiro (ya salió de Capital). */
+  source_transaction_id?: string | null
 }
 
 export interface ExpenseSummary {
@@ -99,7 +104,7 @@ export interface WriteoffRow {
   created_by_name: string
 }
 
-export type LossStatus = "incobrable" | "error" | "por_clasificar"
+export type LossStatus = "incobrable" | "reembolso" | "error" | "por_clasificar"
 
 export interface LossLoan {
   loanId: string
@@ -119,6 +124,10 @@ export interface LossLoan {
   capitalLost: number
   /** Notas del préstamo (motivo de la cancelación). */
   notes: string | null
+  /** Cancelado con motivo (migración 0016): se deshace con uncancel_loan. */
+  cancelReason: "reembolso" | "incobrable" | null
+  /** Reembolso: monto que volvió a caja. */
+  refundAmount: number | null
   /** La pérdida (o la cancelación, si está por clasificar) cae dentro del período. */
   inPeriod: boolean
 }
@@ -136,6 +145,9 @@ export interface LossSummary {
   /** Marcados como error: no es pérdida. */
   errors: number
   errorLoans: number
+  /** Cancelados por reembolso: volvió a caja (no es pérdida). */
+  refunds: number
+  refundLoans: number
   rows: LossLoan[]
 }
 
@@ -161,7 +173,8 @@ export function lossSummary(
     if (cancelledOn > to) continue
     const w = byLoan.get(c.loan_id)
     byLoan.delete(c.loan_id)
-    const date = w ? day(w.writeoff_date) : cancelledOn
+    const refunded = c.cancel_reason === "reembolso"
+    const date = w && !refunded ? day(w.writeoff_date) : cancelledOn
     rows.push({
       loanId: c.loan_id,
       loanNumber: c.loan_number,
@@ -171,10 +184,12 @@ export function lossSummary(
       cancelledOn,
       principal: c.principal_amount,
       collectedBefore: round2(c.principal_collected + c.interest_collected),
-      status: w ? w.kind : "por_clasificar",
-      writeoff: w ? { id: w.id, date, reason: w.reason, by: w.created_by_name } : null,
-      capitalLost: w ? w.capital_lost : c.capital_lost,
+      status: refunded ? "reembolso" : w ? w.kind : "por_clasificar",
+      writeoff: w && !refunded ? { id: w.id, date, reason: w.reason, by: w.created_by_name } : null,
+      capitalLost: refunded ? 0 : w ? w.capital_lost : c.capital_lost,
       notes: c.notes,
+      cancelReason: c.cancel_reason ?? null,
+      refundAmount: refunded ? (c.refund_amount ?? 0) : null,
       inPeriod: date >= from,
     })
   }
@@ -195,11 +210,13 @@ export function lossSummary(
       writeoff: { id: w.id, date, reason: w.reason, by: w.created_by_name },
       capitalLost: w.capital_lost,
       notes: null,
+      cancelReason: null,
+      refundAmount: null,
       inPeriod: date >= from,
     })
   }
 
-  const order: Record<LossStatus, number> = { por_clasificar: 0, incobrable: 1, error: 2 }
+  const order: Record<LossStatus, number> = { por_clasificar: 0, incobrable: 1, reembolso: 2, error: 3 }
   rows.sort((a, b) => {
     if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status]
     const da = a.writeoff?.date ?? a.cancelledOn ?? ""
@@ -212,6 +229,7 @@ export function lossSummary(
   const periodLosses = losses.filter((r) => r.inPeriod)
   const pending = rows.filter((r) => r.status === "por_clasificar")
   const errors = rows.filter((r) => r.status === "error")
+  const refunds = rows.filter((r) => r.status === "reembolso")
   return {
     loss: sumOf(losses),
     lossLoans: losses.length,
@@ -221,6 +239,8 @@ export function lossSummary(
     pendingLoans: pending.length,
     errors: sumOf(errors),
     errorLoans: errors.length,
+    refunds: round2(refunds.reduce((s, r) => s + (r.refundAmount ?? 0), 0)),
+    refundLoans: refunds.length,
     rows,
   }
 }

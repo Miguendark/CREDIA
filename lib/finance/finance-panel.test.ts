@@ -474,6 +474,29 @@ describe("gastos, pérdidas y ganancia neta", () => {
     assert.equal(s.rows.find((r) => r.loanNumber === "PR-11")!.collectedBefore, 2600)
   })
 
+  test("cancelado por reembolso (0016): no es pérdida y suma lo que volvió a caja", () => {
+    const s = lossSummary(
+      [
+        { ...cancelled("PR-33", "2026-11-05", 5000, 0), cancel_reason: "reembolso", refund_amount: 5000 },
+        // Un incobrable cancelado con motivo sigue usando su clasificación.
+        { ...cancelled("PR-40", "2026-11-07", 2000, 0), cancel_reason: "incobrable", refund_amount: null },
+      ],
+      [writeoff("PR-40", "incobrable", "2026-11-07", 2000)],
+      "2026-11-01",
+      "2026-11-30"
+    )
+    assert.equal(s.loss, 2000)
+    assert.equal(s.pending, 0)
+    assert.equal(s.refunds, 5000)
+    assert.equal(s.refundLoans, 1)
+    const pr33 = s.rows.find((r) => r.loanNumber === "PR-33")!
+    assert.equal(pr33.status, "reembolso")
+    assert.equal(pr33.capitalLost, 0)
+    assert.equal(pr33.writeoff, null)
+    assert.equal(pr33.cancelReason, "reembolso")
+    assert.equal(s.rows.find((r) => r.loanNumber === "PR-40")!.cancelReason, "incobrable")
+  })
+
   test("una clasificación posterior al cierre se ve por clasificar", () => {
     const s = lossSummary(
       [cancelled("PR-09", "2026-09-10", 5000, 0)],

@@ -1,8 +1,11 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import type { Database } from "@/types/database.types"
 
-const PUBLIC_PATHS = ["/login", "/recuperar-contrasena", "/auth"]
+// "/r/" = enlace público del comprobante (expira; ver app/r/[token]). Con la
+// barra final para no abrir por error rutas como /reportes.
+const PUBLIC_PATHS = ["/login", "/recuperar-contrasena", "/auth", ...(WHATSAPP_ENABLED ? ["/r/"] : [])]
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((path) => pathname.startsWith(path))

@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp/enabled"
 import * as whatsappService from "@/services/whatsapp.service"
 
 export async function sendAgentMessageAction(
   conversationId: string,
   content: string
 ): Promise<{ success: boolean; message?: string }> {
+  if (!WHATSAPP_ENABLED) return { success: false, message: "WhatsApp no está disponible" }
   if (!content.trim()) return { success: false, message: "El mensaje no puede estar vacío" }
 
   try {

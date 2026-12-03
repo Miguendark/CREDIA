@@ -34,6 +34,22 @@ export type ExpenseCategory =
   | "alquiler"
   | "otros"
 export type WriteoffKind = "incobrable" | "error"
+/** Migración 0016: motivo de la cancelación de un préstamo. */
+export type LoanCancelReason = "reembolso" | "incobrable"
+export type WhatsappSendKind =
+  | "comprobante"
+  | "cobro_manual"
+  | "prestamo_manual"
+  | "prestamo_nuevo"
+  | "recordatorio_previo"
+  | "recordatorio_hoy"
+  | "atraso_1"
+  | "atraso_3"
+  | "atraso_7"
+  | "cambio_fecha"
+  | "prestamo_pagado"
+export type WhatsappSendStatus = "generado" | "pendiente" | "enviado" | "entregado" | "leido" | "fallido"
+export type WhatsappChannel = "manual" | "api"
 
 export interface Database {
   public: {
@@ -128,6 +144,14 @@ export interface Database {
           total_paid: number
           status: LoanStatus
           notes: string | null
+          /** Migración 0016. NULL si no está cancelado o es un cancelado antiguo sin clasificar. */
+          cancel_reason: LoanCancelReason | null
+          cancel_note: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          /** Monto que volvió a caja (solo reembolso). */
+          refund_amount: number | null
+          refund_transaction_id: string | null
           created_by: string | null
           created_at: string
           updated_at: string
@@ -251,6 +275,9 @@ export interface Database {
           entity: string
           entity_id: string | null
           description: string | null
+          /** Migración 0016: antes/después de las acciones sensibles. */
+          old_data: Record<string, unknown> | null
+          new_data: Record<string, unknown> | null
           created_at: string
         }
         Insert: {
@@ -347,6 +374,10 @@ export interface Database {
           voided_at: string | null
           voided_by: string | null
           void_reason: string | null
+          /** Migración 0016: ruta del recibo en el bucket expense-receipts. */
+          receipt_path: string | null
+          /** Migración 0016: retiro de Capital convertido en este gasto. */
+          source_transaction_id: string | null
         }
         Insert: Record<string, never>
         Update: Record<string, never>
@@ -366,6 +397,34 @@ export interface Database {
           voided_at: string | null
           voided_by: string | null
           void_reason: string | null
+        }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: []
+      }
+      whatsapp_sends: {
+        Row: {
+          id: string
+          kind: WhatsappSendKind
+          channel: WhatsappChannel
+          status: WhatsappSendStatus
+          client_id: string
+          loan_id: string | null
+          installment_id: string | null
+          receipt_id: string | null
+          phone: string
+          body: string
+          created_by: string | null
+          created_at: string
+          template_name: string | null
+          meta_message_id: string | null
+          attempts: number
+          last_error: string | null
+          scheduled_for: string | null
+          sent_at: string | null
+          delivered_at: string | null
+          read_at: string | null
+          failed_at: string | null
         }
         Insert: Record<string, never>
         Update: Record<string, never>
@@ -529,6 +588,8 @@ export interface Database {
           payments: number
           capital_lost: number
           notes: string | null
+          cancel_reason: LoanCancelReason | null
+          refund_amount: number | null
         }[]
       }
       register_payment: {
@@ -582,6 +643,22 @@ export interface Database {
         Args: { p_loan_id: string; p_kind: WriteoffKind; p_reason: string; p_writeoff_date: string }
         Returns: Database["public"]["Tables"]["loan_writeoffs"]["Row"]
       }
+      cancel_loan: {
+        Args: { p_loan_id: string; p_reason: LoanCancelReason; p_note: string; p_refund_amount: number | null }
+        Returns: Database["public"]["Tables"]["loans"]["Row"]
+      }
+      uncancel_loan: {
+        Args: { p_loan_id: string; p_note: string }
+        Returns: Database["public"]["Tables"]["loans"]["Row"]
+      }
+      convert_withdrawal_to_expense: {
+        Args: { p_transaction_id: string; p_category: ExpenseCategory; p_description: string | null }
+        Returns: Database["public"]["Tables"]["expenses"]["Row"]
+      }
+      set_expense_receipt: {
+        Args: { p_expense_id: string; p_path: string }
+        Returns: Database["public"]["Tables"]["expenses"]["Row"]
+      }
       void_writeoff: {
         Args: { p_writeoff_id: string; p_reason: string }
         Returns: Database["public"]["Tables"]["loan_writeoffs"]["Row"]
@@ -599,6 +676,8 @@ export interface Database {
           voided_at: string | null
           voided_by_name: string | null
           void_reason: string | null
+          receipt_path: string | null
+          source_transaction_id: string | null
         }[]
       }
       finance_expenses_total: {
@@ -621,6 +700,41 @@ export interface Database {
           interest_lost: number
           created_by_name: string
         }[]
+      }
+      create_receipt_share_link: {
+        Args: { p_receipt_id: string; p_token: string }
+        Returns: string
+      }
+      get_shared_receipt: {
+        Args: { p_token: string }
+        Returns: {
+          receipt_number: string
+          client_name: string
+          loan_number: string
+          amount_paid: number
+          installments_label: string
+          total_installments: number
+          installments_paid_count: number
+          outstanding_balance: number
+          next_payment_date: string | null
+          collector_name: string
+          payment_date: string
+          issued_at: string
+          is_voided: boolean
+          link_expires_at: string
+        }[]
+      }
+      log_whatsapp_send: {
+        Args: {
+          p_kind: WhatsappSendKind
+          p_phone: string
+          p_body: string
+          p_client_id: string
+          p_loan_id?: string | null
+          p_installment_id?: string | null
+          p_receipt_id?: string | null
+        }
+        Returns: string
       }
     }
   }
